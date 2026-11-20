@@ -23,6 +23,9 @@ fn main() {
         return;
     }
 
+    install_crash_log();
+    log_line("iniciando");
+
     gpui_kit::application()
         .with_assets(gpui_kit::assets::AllAssets)
         .run(|cx| {
@@ -41,6 +44,7 @@ fn main() {
             gpui_kit::open_window(options, cx, |window, cx| cx.new(|cx| app::CandidatosApp::new(window, cx)))
                 .expect("não consegui abrir a janela");
             cx.activate(true);
+            log_line("janela aberta");
         });
 }
 
@@ -55,4 +59,48 @@ fn attach_console() {
     unsafe {
         AttachConsole(u32::MAX);
     }
+}
+
+fn log_path() -> std::path::PathBuf {
+    db::data_dir().join("candidatos.log")
+}
+
+/// Registra uma linha no log em %APPDATA%\Candidatos\candidatos.log.
+pub fn log_line(msg: &str) {
+    use std::io::Write;
+    if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(log_path()) {
+        let _ = writeln!(f, "[{}] {msg}", db::now());
+    }
+}
+
+/// Qualquer erro fatal vai para o log e aparece numa caixa de mensagem,
+/// em vez de o app simplesmente sumir.
+fn install_crash_log() {
+    std::panic::set_hook(Box::new(|info| {
+        let bt = std::backtrace::Backtrace::force_capture();
+        let msg = format!("ERRO: {info}\n{bt}");
+        log_line(&msg);
+        show_error(&format!(
+            "O Candidatos encontrou um erro e precisa fechar.\n\n{info}\n\nDetalhes em:\n{}",
+            log_path().display()
+        ));
+    }));
+}
+
+#[cfg(windows)]
+fn show_error(text: &str) {
+    #[link(name = "user32")]
+    extern "system" {
+        fn MessageBoxW(hwnd: *mut core::ffi::c_void, text: *const u16, caption: *const u16, kind: u32) -> i32;
+    }
+    let wide = |s: &str| s.encode_utf16().chain(std::iter::once(0)).collect::<Vec<u16>>();
+    let (t, c) = (wide(text), wide("Candidatos"));
+    unsafe {
+        MessageBoxW(std::ptr::null_mut(), t.as_ptr(), c.as_ptr(), 0x10);
+    }
+}
+
+#[cfg(not(windows))]
+fn show_error(text: &str) {
+    eprintln!("{text}");
 }

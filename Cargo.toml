@@ -1,6 +1,6 @@
 [package]
 name = "candidatos"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2021"
 description = "Candidatos - busca de candidatos com Claude Code"
 
@@ -19,8 +19,9 @@ ureq = "3"
 opt-level = 3
 codegen-units = 16
 
-# Build cruzado a partir do Linux: com debug-assertions o GPUI compila os
-# shaders do DirectX em tempo de execução (não precisa do fxc.exe).
-[profile.cross]
-inherits = "release"
-debug-assertions = true
+
+# Cópia do gpui-pre-windows com uma mudança: quando o .exe é gerado fora do
+# Windows (sem fxc.exe), os shaders do DirectX vão embutidos e são compilados
+# na inicialização. No Windows o build continua igual ao original.
+[patch.crates-io]
+gpui-pre-windows = { path = "vendor/gpui-pre-windows" }
