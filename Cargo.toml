@@ -1,0 +1,26 @@
+[package]
+name = "candidatos"
+version = "0.1.0"
+edition = "2021"
+description = "Candidatos - busca de candidatos com Claude Code"
+
+[dependencies]
+gpui-kit = "0.10.0"
+rusqlite = { version = "0.43", features = ["bundled"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+anyhow = "1"
+chrono = "0.4"
+dirs = "6"
+smol = "2"
+ureq = "3"
+
+[profile.release]
+opt-level = 3
+codegen-units = 16
+
+# Build cruzado a partir do Linux: com debug-assertions o GPUI compila os
+# shaders do DirectX em tempo de execução (não precisa do fxc.exe).
+[profile.cross]
+inherits = "release"
+debug-assertions = true

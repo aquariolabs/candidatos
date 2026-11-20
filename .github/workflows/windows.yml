@@ -1,0 +1,61 @@
+name: Instalador Windows
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Testes
+        run: cargo test --release
+
+      - name: Build
+        run: cargo build --release
+
+      - name: Versão
+        id: version
+        shell: bash
+        run: |
+          v=$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+
+      - name: Instalar Inno Setup
+        run: choco install innosetup --no-progress -y
+
+      - name: Gerar instalador
+        run: |
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DAppVersion=${{ steps.version.outputs.version }}" installer\candidatos.iss
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Candidatos-Setup-${{ steps.version.outputs.version }}
+          path: dist/*.exe
+
+      # Em cada push na main, atualiza o release "ultima-versao" com o instalador mais recente.
+      - name: Publicar release
+        if: github.event_name == 'push'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="${GITHUB_REF_NAME}"
+          if [[ "$GITHUB_REF" != refs/tags/* ]]; then tag="ultima-versao"; fi
+          gh release delete "$tag" --yes --cleanup-tag || true
+          gh release create "$tag" dist/*.exe --target "$GITHUB_SHA" \
+            --title "Candidatos ${{ steps.version.outputs.version }} ($tag)" \
+            --notes "Instalador para Windows gerado a partir de ${GITHUB_SHA::7}. Baixe o arquivo Candidatos-Setup-*.exe abaixo." \
+            $([[ "$tag" == "ultima-versao" ]] && echo --prerelease)
